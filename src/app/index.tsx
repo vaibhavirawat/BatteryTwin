@@ -48,8 +48,8 @@ export default function DashboardScreen() {
   }, []);
 
   useEffect(() => {
-    loadObservations().then(setObservations);
-    refresh();
+        // Load saved readings first, then take a fresh one.
+        loadObservations().then(setObservations).then(refresh);
 
     const unsubscribeDevice = subscribeToDeviceChanges(refresh); // instant updates on change
     const timer = setInterval(refresh, REFRESH_INTERVAL_MS); // periodic readings

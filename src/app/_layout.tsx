@@ -9,9 +9,10 @@ type IconName = keyof typeof Ionicons.glyphMap;
 // Returns the function the tab bar calls to draw each icon.
 // We pick the color ourselves: green when the tab is selected, grey otherwise.
 function tabIcon(name: IconName) {
-  return ({ focused, size }: { focused: boolean; size: number }) => (
-    <Ionicons name={name} size={size} color={focused ? colors.accent : colors.textSecondary} />
-  );
+  // A named function gives React DevTools (and the linter) a readable component name.
+  return function TabBarIcon({ focused, size }: { focused: boolean; size: number }) {
+    return <Ionicons name={name} size={size} color={focused ? colors.accent : colors.textSecondary} />;
+  };
 }
 
 export default function RootLayout() {

@@ -109,7 +109,7 @@ export default function ForecastScreen() {
         />
         <View style={styles.savingsBox}>
           <Text style={styles.savingsValue}>{percent(result.totalSavingsPercent)}</Text>
-          <Text style={styles.muted}>estimated battery saved or gained by BatteryTwin's recommendations</Text>
+          <Text style={styles.muted}>estimated battery saved or gained by BatteryTwin’s recommendations</Text>
         </View>
       </Card>
 
@@ -150,7 +150,7 @@ export default function ForecastScreen() {
       </Pressable>
 
       <Text style={styles.footnote}>
-        Baseline = the same workload without BatteryTwin's recommendations. It is not a measurement of iOS or Android
+        Baseline = the same workload without BatteryTwin’s recommendations. It is not a measurement of iOS or Android
         battery management. All values are estimates from the documented model in energyProfiles.ts.
       </Text>
     </ScreenContainer>

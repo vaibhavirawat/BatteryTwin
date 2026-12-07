@@ -140,6 +140,12 @@ export default function PlannerScreen() {
       {/* 3. Add activities */}
       <Card title="Add activity">
         <ActivityPicker onAdd={(activityId) => updatePlan((p) => addTask(p, activityId))} />
+        {plan.tasks.length > 0 ? (
+          <Pressable onPress={() => updatePlan((p) => ({ ...p, tasks: [] }))} style={styles.linkButton}>
+            <Ionicons name="trash-outline" size={16} color={colors.critical} />
+            <Text style={[styles.linkText, { color: colors.critical }]}>Clear all activities</Text>
+          </Pressable>
+        ) : null}   
       </Card>
 
       {/* 4. The task sequence */}

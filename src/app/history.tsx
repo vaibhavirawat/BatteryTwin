@@ -114,7 +114,7 @@ export default function HistoryScreen() {
       {/* 4. Saved simulations */}
       <Card title={`Saved simulations (${history.length})`}>
         {history.length === 0 ? (
-          <Text style={styles.muted}>Tap "Save this simulation" on the Forecast screen to keep a record here.</Text>
+          <Text style={styles.muted}>Tap “Save this simulation” on the Forecast screen to keep a record here.</Text>
         ) : (
           history.map((record) => <HistoryRow key={record.id} record={record} />)
         )}
