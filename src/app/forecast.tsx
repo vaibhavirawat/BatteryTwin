@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Card from '../components/Card';
 import DataTag from '../components/DataTag';
@@ -18,11 +18,20 @@ const percent = (value: number) => `${value.toFixed(1)}%`;
 const minutes = (value: number | null) => (value === null ? 'Never' : `${Math.round(value)} min`);
 
 export default function ForecastScreen() {
-  const { plan, mode } = usePlan();
+  const { plan, mode, refreshLiveBattery } = usePlan();
+
+  // Live mode: re-read the real battery every time this screen opens, so the forecast never starts from a stale level.
+  useFocusEffect(
+    useCallback(() => {
+      if (mode === 'live') refreshLiveBattery();
+    }, [mode, refreshLiveBattery]),
+  );
 
   // Baseline AND optimized forecasts come from the same engine and the same assumptions.
   const result = useMemo(() => optimizePlan(plan), [plan]);
   const { baseline, optimized } = result;
+  const postponedCount = result.postponedTaskIds.length;
+  const originalTaskCount = baseline.taskResults.length;
 
   // Phase 6: save this run to History. "Saved" resets automatically when the plan changes.
   const [savedPlan, setSavedPlan] = useState<WorkloadPlan | null>(null);
@@ -63,7 +72,11 @@ export default function ForecastScreen() {
           detail={
             result.recommendations.length === 0
               ? 'No changes needed. Your plan already fits.'
-              : `${describeOutcome(optimized, plan.reservePercent)} after ${result.recommendations.length} change${result.recommendations.length > 1 ? 's' : ''}.`
+              : `${describeOutcome(optimized, plan.reservePercent)} after ${result.recommendations.length} change${result.recommendations.length > 1 ? 's' : ''}.${
+                  postponedCount > 0
+                    ? ` ${postponedCount} low-priority task${postponedCount > 1 ? 's are' : ' is'} postponed, not completed.`
+                    : ''
+                }`
           }
         />
       </Card>
@@ -103,13 +116,21 @@ export default function ForecastScreen() {
           optimized={minutes(optimized.reserveCrossedAtMinute)}
         />
         <ComparisonRow
-          label="Tasks completed"
-          baseline={`${baseline.taskResults.filter((t) => t.completed).length}/${baseline.taskResults.length}`}
-          optimized={`${optimized.taskResults.filter((t) => t.completed).length}/${optimized.taskResults.length}`}
+          label="Planned tasks completed"
+          baseline={`${baseline.taskResults.filter((t) => t.completed).length}/${originalTaskCount}`}
+          optimized={`${optimized.taskResults.filter((t) => t.completed).length}/${originalTaskCount}`}
         />
+        {postponedCount > 0 ? (
+          <ComparisonRow label="Tasks postponed" baseline="0" optimized={`${postponedCount}`} />
+        ) : null}
         <View style={styles.savingsBox}>
-          <Text style={styles.savingsValue}>{percent(result.totalSavingsPercent)}</Text>
-          <Text style={styles.muted}>estimated battery saved or gained by BatteryTwin’s recommendations</Text>
+          <Text style={styles.savingsValue}>{percent(result.energySavedPercent)}</Text>
+          <Text style={styles.muted}>estimated energy saved by BatteryTwin’s recommendations (model estimate)</Text>
+          {result.chargeAddedPercent > 0 ? (
+            <Text style={styles.muted}>
+              + {percent(result.chargeAddedPercent)} estimated battery added by charging (not counted as a saving)
+            </Text>
+          ) : null}
         </View>
       </Card>
 

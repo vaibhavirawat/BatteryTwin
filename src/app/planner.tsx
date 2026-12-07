@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import ActivityPicker from '../components/ActivityPicker';
 import Card from '../components/Card';
@@ -24,6 +24,13 @@ const MODE_OPTIONS: { value: PlanMode; label: string }[] = [
 
 export default function PlannerScreen() {
   const { plan, mode, startSource, updatePlan, switchMode, refreshLiveBattery } = usePlan();
+
+  // Live mode: re-read the real battery every time this screen opens (the button below still forces a re-read).
+  useFocusEffect(
+    useCallback(() => {
+      if (mode === 'live') refreshLiveBattery();
+    }, [mode, refreshLiveBattery]),
+  );
 
   // Re-run the digital twin whenever the plan changes (useMemo avoids recomputing on unrelated renders).
   const forecast = useMemo(() => simulateWorkload(plan), [plan]);

@@ -47,12 +47,19 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     const telemetry = await readTelemetry();
     const hasBattery = telemetry.batteryPercent !== null;
     setStartSource(hasBattery ? 'live' : 'fallback');
-    setPlan((previous) => ({
-      ...previous,
-      startBatteryPercent: telemetry.batteryPercent ?? FALLBACK_START_PERCENT,
-      lowPowerMode: telemetry.lowPowerMode ?? previous.lowPowerMode,
-      calibrationFactor: calibrationRef.current.factor,
-    }));
+    setPlan((previous) => {
+      const next = {
+        ...previous,
+        startBatteryPercent: telemetry.batteryPercent ?? FALLBACK_START_PERCENT,
+        lowPowerMode: telemetry.lowPowerMode ?? previous.lowPowerMode,
+        calibrationFactor: calibrationRef.current.factor,
+      };
+      const unchanged =
+        next.startBatteryPercent === previous.startBatteryPercent &&
+        next.lowPowerMode === previous.lowPowerMode &&
+        next.calibrationFactor === previous.calibrationFactor;
+      return unchanged ? previous : next; // avoid needless re-forecasts when nothing changed
+    });
   }, []);
 
   const switchMode = useCallback(

@@ -19,7 +19,9 @@ export function buildSimulationRecord(
     optimizedFinalPercent: result.optimized.finalBatteryPercent,
     baselineFeasible: result.baselineFeasible,
     optimizedFeasible: result.optimizedFeasible,
-    savingsPercent: result.totalSavingsPercent,
+    savingsPercent: result.energySavedPercent,
+    chargeAddedPercent: result.chargeAddedPercent,
+    postponedCount: result.postponedTaskIds.length,
     recommendationCount: result.recommendations.length,
   };
 }

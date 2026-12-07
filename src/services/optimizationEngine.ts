@@ -6,8 +6,9 @@
 //      Apply each applicable action to a copy of the plan until the plan is feasible
 //      (completes all tasks AND stays above the reserve).
 //   3. Simulate the OPTIMIZED plan with the SAME engine and SAME assumptions.
-// Savings are measured as the reduction in the plan's total energy need, so
-//   baseline need − sum(savings) = optimized need   (always consistent).
+// Savings are ESTIMATES, measured as the reduction in the plan's total energy need, so
+//   baseline need − energySavedPercent = optimized need   (always consistent).
+// Charging is NOT a saving: battery added by a charging break is reported separately (chargeAddedPercent).
 import { ACTIVITY_PROFILES, DEFAULT_CHARGE_RATE_PERCENT_PER_MINUTE } from '../constants/energyProfiles';
 import type { Forecast, PlannedTask, WorkloadPlan } from '../types';
 import { estimateDrainPerMinute, sanitizePlan, simulateWorkload } from './predictionEngine';
@@ -16,6 +17,9 @@ import { estimateDrainPerMinute, sanitizePlan, simulateWorkload } from './predic
 // simulated = a change to the plan itself (e.g. postponing a task), shown as a "what if"
 export type RecommendationKind = 'manual' | 'simulated';
 
+// reduces_energy = the plan needs less battery; adds_charge = extra battery from a charger (not a saving)
+export type RecommendationEffect = 'reduces_energy' | 'adds_charge';
+
 export type Recommendation = {
   id: string;
   title: string;
@@ -23,7 +27,8 @@ export type Recommendation = {
   affects: string; // which tasks it changes
   tradeOff: string;
   kind: RecommendationKind;
-  savingsPercent: number; // battery % saved (or gained, for charging) by this step
+  effect: RecommendationEffect;
+  estimatedPercent: number; // model estimate: % of battery saved (reduces_energy) or added (adds_charge)
 };
 
 export type OptimizationResult = {
@@ -36,7 +41,9 @@ export type OptimizationResult = {
   optimizedFeasible: boolean;
   baselineEnergyNeedPercent: number;
   optimizedEnergyNeedPercent: number;
-  totalSavingsPercent: number;
+  energySavedPercent: number; // estimated reduction in energy need (charging excluded)
+  chargeAddedPercent: number; // estimated battery added by a suggested charging break (0 if none)
+  postponedTaskIds: string[]; // tasks removed from the revised plan; they are NOT completed by it
 };
 
 // A plan is "feasible" when every task completes and the battery never dips below the reserve.
@@ -206,25 +213,28 @@ export function optimizePlan(inputPlan: WorkloadPlan): OptimizationResult {
       affects: candidate.planWide ? 'All tasks' : labelsOf(affected),
       tradeOff: candidate.tradeOff,
       kind: candidate.kind,
-      savingsPercent: savings,
+      effect: 'reduces_energy',
+      estimatedPercent: savings,
     });
     currentPlan = nextPlan;
     currentForecast = simulateWorkload(currentPlan);
   }
 
-  // Still not enough? Suggest the shortest charging top-up before starting.
+  // Still not enough? Suggest the shortest charging top-up. The simulated charging window covers the
+  // FIRST N minutes of the plan, overlapping the first task(s) (phone plugged in while in use).
   if (!isFeasible(currentForecast)) {
     const chargingBreak = findChargingBreak(currentPlan);
     if (chargingBreak) {
       const charged = simulateWorkload(chargingBreak.plan);
       recommendations.push({
         id: 'charging_break',
-        title: `Charge for ${chargingBreak.minutes} min before you start`,
-        why: 'Even with the other changes, the plan does not fit the available battery.',
-        affects: 'Start of plan',
-        tradeOff: 'Needs a charger and a short delay.',
+        title: `Keep the phone charging for the first ${chargingBreak.minutes} min`,
+        why: 'Even with the other changes, the plan does not fit the available battery. The simulation keeps the phone plugged in while the first part of the plan runs.',
+        affects: `First ${chargingBreak.minutes} min of the plan`,
+        tradeOff: 'Needs a charger or power bank available at the start.',
         kind: 'simulated',
-        savingsPercent: charged.totalChargePercent,
+        effect: 'adds_charge',
+        estimatedPercent: charged.totalChargePercent,
       });
       currentPlan = chargingBreak.plan;
       currentForecast = charged;
@@ -232,6 +242,9 @@ export function optimizePlan(inputPlan: WorkloadPlan): OptimizationResult {
   }
 
   const optimizedEnergyNeed = estimateEnergyNeed(currentPlan);
+  const sumOf = (effect: RecommendationEffect) =>
+    recommendations.filter((rec) => rec.effect === effect).reduce((sum, rec) => sum + rec.estimatedPercent, 0);
+  const keptTaskIds = new Set(currentPlan.tasks.map((task) => task.id));
   return {
     baselinePlan,
     optimizedPlan: currentPlan,
@@ -242,6 +255,8 @@ export function optimizePlan(inputPlan: WorkloadPlan): OptimizationResult {
     optimizedFeasible: isFeasible(currentForecast),
     baselineEnergyNeedPercent: baselineEnergyNeed,
     optimizedEnergyNeedPercent: optimizedEnergyNeed,
-    totalSavingsPercent: recommendations.reduce((sum, rec) => sum + rec.savingsPercent, 0),
+    energySavedPercent: sumOf('reduces_energy'),
+    chargeAddedPercent: sumOf('adds_charge'),
+    postponedTaskIds: baselinePlan.tasks.filter((task) => !keptTaskIds.has(task.id)).map((task) => task.id),
   };
 }

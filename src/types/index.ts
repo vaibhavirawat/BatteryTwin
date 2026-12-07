@@ -147,7 +147,9 @@ export type SimulationRecord = {
     optimizedFinalPercent: number;
     baselineFeasible: boolean;
     optimizedFeasible: boolean;
-    savingsPercent: number;
+    savingsPercent: number; // estimated energy-need reduction (charging excluded since the final audit)
+    chargeAddedPercent?: number; // estimated battery added by a suggested charging break
+    postponedCount?: number; // low-priority tasks removed from the revised plan
     recommendationCount: number;
   };
   

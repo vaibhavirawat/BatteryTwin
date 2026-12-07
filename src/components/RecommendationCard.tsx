@@ -14,7 +14,7 @@ type RecommendationCardProps = {
 
 export default function RecommendationCard({ recommendation, step }: RecommendationCardProps) {
   const kind = KIND_LABEL[recommendation.kind];
-  const isCharging = recommendation.id === 'charging_break';
+  const isCharging = recommendation.effect === 'adds_charge';
 
   return (
     <View style={styles.card}>
@@ -23,7 +23,7 @@ export default function RecommendationCard({ recommendation, step }: Recommendat
         <Text style={styles.title}>{recommendation.title}</Text>
         <Text style={styles.savings}>
           {isCharging ? '+' : '−'}
-          {recommendation.savingsPercent.toFixed(1)}%
+          {recommendation.estimatedPercent.toFixed(1)}% est.
         </Text>
       </View>
       <Text style={[styles.kind, { color: kind.color }]}>{kind.text}</Text>
@@ -34,8 +34,8 @@ export default function RecommendationCard({ recommendation, step }: Recommendat
         label="Estimated effect"
         value={
           isCharging
-            ? `Adds about ${recommendation.savingsPercent.toFixed(1)}% battery (model estimate)`
-            : `Saves about ${recommendation.savingsPercent.toFixed(1)}% battery over the plan (model estimate)`
+            ? `Adds about ${recommendation.estimatedPercent.toFixed(1)}% battery from charging (model estimate, not an energy saving)`
+            : `Saves about ${recommendation.estimatedPercent.toFixed(1)}% battery over the plan (model estimate, not measured)`
         }
       />
     </View>

@@ -56,8 +56,8 @@ A **Battery Digital Twin** that:
 | Smart optimization | Explainable recommendations with reason, affected tasks, estimated saving and trade-off | **ESTIMATED / SIMULATED** |
 | Baseline vs optimized | Same workload and same assumptions, with only the listed changes applied | **ESTIMATED** |
 | Demo mode | Reproducible scenario: 35% start; navigation 45 min → camera 15 → video 30; no charging | **SIMULATED** inputs |
-| History and routine | History (2); most-planned activities as quick suggestions | Stored locally |
-| Adaptive calibration | Bounded scaling of the model from real drain, plus a labelled synthetic demo | **MEASURED / SIMULATED** |
+| History and routine | Saved simulations; most-planned activities as quick suggestions | Stored locally |
+| Adaptive calibration | Bounded heuristic scaling of the model from measured drain (not trained ML), plus a labelled synthetic demo | **ESTIMATED / SIMULATED** |
 
 Every number in the app carries a **LIVE / MEASURED / ESTIMATED / SIMULATED** tag, so real and modelled values are never confused.
 
@@ -67,7 +67,7 @@ Every number in the app carries a **LIVE / MEASURED / ESTIMATED / SIMULATED** ta
 
 | Layer | Choice | Why |
 |---|---|---|
-| Platform | iOS and Android (tested on iPhone 17 via Expo Go) | One codebase for both |
+| Platform | Expo (iOS and Android from one codebase) | Tested on a physical iPhone 17 via Expo Go; **not yet tested on a physical Android device** |
 | Framework | React Native 0.88 + **Expo SDK 58**, React 19 | Fast iteration on a real phone, official device APIs |
 | Language | **TypeScript 6** (strict) | Type-safe models and engine |
 | Navigation | **Expo Router** (file-based tabs) | Screens are just files in `src/app/` |
@@ -75,9 +75,9 @@ Every number in the app carries a **LIVE / MEASURED / ESTIMATED / SIMULATED** ta
 | Storage | `@react-native-async-storage/async-storage` | On-device persistence; no server |
 | Charts | `react-native-svg` | Lightweight, fully custom forecast chart |
 | Prediction | Local TypeScript engine | Transparent, explainable, works offline |
-| Testing | Jest 30 + `jest-expo` | 31 unit tests across 4 suites |
+| Testing | Jest 30 + `jest-expo` | 36 unit tests across 4 suites |
 | Quality | ESLint (`expo lint`), `expo-doctor` | Static checks and dependency health |
-| Build | Expo Go for development; EAS Build for an Android APK | No local Android Studio needed |
+| Build | Expo Go for development and the demo | No standalone build or APK has been produced yet |
 
 **Backend and APIs:** none. All computation runs on the device; no external or AI APIs are called.
 **Database:** AsyncStorage (key-value, on device).
@@ -153,13 +153,17 @@ Start 35%, 5% reserve, high brightness, no charging. Navigation 45 min → camer
 | 5% reserve | crossed at 66 min | kept |
 | Tasks completed | 2 / 3 | 3 / 3 |
 
-Recommendations applied, in order: lower brightness to medium (−6.5%), limit background sync (−0.5%), offline maps (−2.4%), Low Power Mode (−3.9%), record 1080p instead of 4K (−4.5%). **Total: 17.7%.** Savings are measured as the reduction in the plan's energy need, so *baseline need − savings = optimized need* holds exactly, and a test checks it.
+Recommendations applied, in order (estimated savings, 2 decimals): lower brightness to medium (−6.48%), limit background sync (−0.45%), offline maps (−2.43%), Low Power Mode (−3.89%), record 1080p instead of 4K (−4.50%). **Estimated total: 17.7%** (exactly 17.745%). The app shows one decimal per item, so the items can appear to add up to 17.8%.
+
+All savings are **model estimates, not measurements**. They are computed as the reduction in the plan's energy need, so *baseline need − savings = optimized need* holds exactly, and a test checks it. Battery added by a charging break is shown **separately** and is never counted as a saving.
+
+At a lower demo start (e.g. 30%) the same five changes are not enough, so BatteryTwin also suggests keeping the phone charging for the first 5 minutes of the plan (+5.0% estimated from charging). These values are pinned by regression tests.
 
 **Baseline definition:** the same workload without BatteryTwin's recommendations. It is **not** a measurement of iOS or Android battery management.
 
 ### Optimization
 
-Candidates are tried from least to most inconvenient: brightness → background sync → offline maps → Wi-Fi instead of a weak signal → Low Power Mode → lower video resolution → postpone low-priority tasks. Each one is applied only if it is relevant and actually saves energy, and the engine stops as soon as the plan fits (all tasks complete and the reserve is kept). If the plan still doesn't fit, it finds the shortest charging top-up in 5-minute steps. Each recommendation is labelled **"you change this"**, because iOS does not let apps change system settings, or **"plan change · simulated"**.
+Candidates are tried from least to most inconvenient: brightness → background sync → offline maps → Wi-Fi instead of a weak signal → Low Power Mode → lower video resolution → postpone low-priority tasks. Each one is applied only if it is relevant and actually saves energy, and the engine stops as soon as the plan fits (all tasks complete and the reserve is kept). Postponed low-priority tasks are listed as **postponed, not completed**, and task counts always compare against the original plan. If the plan still doesn't fit, it finds the shortest charging window in 5-minute steps. The simulated charging window covers the **first N minutes of the plan**, while the first task runs (phone plugged in during use), and the recommendation is worded that way. Each recommendation is labelled **"you change this"**, because iOS does not let apps change system settings, or **"plan change · simulated"**.
 
 ### Adaptive calibration (bounded heuristic)
 
@@ -169,7 +173,7 @@ proposed   = factor + 0.2 × (ratio − factor)
 step       = limited to ±0.1 per update; factor kept within 0.7 … 1.4
 ```
 
-Charging readings are never used, each reading is used once, and nothing changes without enough data. Demo mode always uses factor 1, so it stays reproducible. A clearly labelled **synthetic** dataset shows the behaviour: factor 1.000 → 1.080 → 1.131 → 1.165.
+This is a **bounded rule-based heuristic, not a trained ML model**. Charging readings are never used, each reading is used once, and nothing changes without enough data. Demo mode always uses factor 1, so it stays reproducible. A clearly labelled **synthetic** dataset shows the behaviour: factor 1.000 → 1.080 → 1.131 → 1.165.
 
 ---
 
@@ -186,9 +190,9 @@ BatteryTwin/
 │   │                        # calibrationService, historyService, planService, storageService
 │   ├── types/               # Shared TypeScript types
 │   └── utils/               # Formatting helpers
-├── tests/                   # 31 Jest unit tests (4 suites)
+├── tests/                   # 36 Jest unit tests (4 suites)
 ├── docs/screenshots/
-├── app.json · eas.json · package.json · tsconfig.json · eslint.config.js
+├── app.json · package.json · tsconfig.json · eslint.config.js
 └── README.md
 ```
 
@@ -213,17 +217,14 @@ Scan the QR code with the iPhone Camera app (or with Expo Go on Android). The ph
 
 ```bash
 npx tsc --noEmit     # type check
-npm test             # 31 unit tests
+npm test             # 36 unit tests
 npx expo lint        # ESLint
 npx expo-doctor      # dependency health
 ```
 
-### Android APK (EAS Build)
+### Android APK (not built yet)
 
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest build -p android --profile preview
-```
+No APK has been produced and the repository has no `eas.json`. An APK could later be created with EAS Build (`npx eas-cli@latest build:configure`, then a preview profile with `android.buildType: "apk"`), but this has not been done or verified.
 
 ---
 
@@ -232,11 +233,11 @@ npx eas-cli@latest build -p android --profile preview
 | Suite | Covers |
 |---|---|
 | `predictionEngine.test.ts` (15) | Hand-calculated example, sequencing, never below 0%, exact reserve crossing, empty plan, zero/negative durations, 0% start, invalid input, charging cap at 100%, energy conservation, demo baseline failure |
-| `optimizationEngine.test.ts` (7) | Demo recommendations and order, savings consistency, identical workloads, no-op for plans that already fit, postpone and charging fallbacks, empty plan |
+| `optimizationEngine.test.ts` (12) | Demo recommendations and order, savings consistency, identical workloads, no-op for plans that already fit, postpone and charging fallbacks, empty plan; audit regressions: README demo values, charging kept separate from savings, charging wording, postponed tasks not counted as completed, savings always estimates |
 | `calibrationService.test.ts` (7) | Insufficient data, charging ignored, bounded step size, no reuse of readings, overall bounds, synthetic demo, routine suggestions |
 | `planService.test.ts` (2) | Adding, updating, moving and removing tasks without mutation |
 
-Verified on 7 Dec 2026: **31/31 tests passing**, `expo-doctor` **20/20 checks passed**, and the app running on a physical **iPhone 17** via Expo Go.
+Verified on 7 Dec 2026: **36/36 tests passing**, TypeScript and `expo lint` clean, `expo-doctor` **20/20 checks passed**, and the app running on a physical **iPhone 17** via Expo Go.
 
 ---
 
@@ -248,6 +249,9 @@ Verified on 7 Dec 2026: **31/31 tests passing**, `expo-doctor` **20/20 checks pa
 - The energy profiles are **illustrative assumptions** that have not been validated against hardware measurements.
 - Recommendations are advice. The app does **not** change system settings or other apps, because iOS does not allow it.
 - Starting below the reserve (or at 0%) is always flagged as "does not fit". This is a deliberately conservative choice.
+- **No continuous background monitoring.** Battery readings are taken only while the app is open (on launch, every 60 s on the Dashboard, and when the Plan or Forecast screen opens).
+- A suggested charging window starts at minute 0 and overlaps the first task; the model does not simulate idle charging before the plan.
+- Tested only on an iPhone 17 via Expo Go. Android is supported by Expo but has **not** been tested on a physical device, and no APK has been built.
 
 ## Future scope
 

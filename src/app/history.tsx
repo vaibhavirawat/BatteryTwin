@@ -50,7 +50,7 @@ export default function HistoryScreen() {
     <ScreenContainer title="History" subtitle="Saved simulations, routine and model calibration">
       {/* 1. Calibration status */}
       <Card title="Model calibration">
-        <DataTag source={isCalibrated ? 'measured' : 'estimated'} />
+        <DataTag source="estimated" />
         <StatRow
           label="Model is using"
           value={isCalibrated ? 'Calibrated estimates' : 'Default assumptions'}
@@ -63,7 +63,7 @@ export default function HistoryScreen() {
           Compares your real unplugged drain with the {CALIBRATION_RULES.referencePercentPerHour}%/h the model assumes,
           then nudges every live forecast by at most {CALIBRATION_RULES.maxStepPerUpdate} per update (bounds ×
           {CALIBRATION_RULES.minFactor}–×{CALIBRATION_RULES.maxFactor}). Charging periods are ignored. Demo mode always
-          uses the default model.
+          uses the default model. This is a bounded rule-based heuristic, not a trained ML model.
         </Text>
         {calibrationMessage ? <Text style={styles.message}>{calibrationMessage}</Text> : null}
         <View style={styles.buttonRow}>
@@ -164,7 +164,9 @@ function HistoryRow({ record }: { record: SimulationRecord }) {
         <Text style={{ color: record.optimizedFeasible ? colors.accent : colors.critical }}>
           Optimized {record.optimizedFinalPercent.toFixed(1)}%
         </Text>
-        {`  (${record.recommendationCount} changes, saved ${record.savingsPercent.toFixed(1)}%)`}
+        {`  (${record.recommendationCount} changes, est. ${record.savingsPercent.toFixed(1)}% saved${
+          record.chargeAddedPercent ? `, +${record.chargeAddedPercent.toFixed(1)}% from charging` : ''
+        }${record.postponedCount ? `, ${record.postponedCount} postponed` : ''})`}
       </Text>
     </View>
   );
