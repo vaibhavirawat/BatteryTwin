@@ -1,0 +1,34 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Tabs } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { colors } from '../constants/theme';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+// Returns the function the tab bar calls to draw each icon (color changes when active).
+function tabIcon(name: IconName) {
+  return ({ focused, size }: { focused: boolean; size: number}) => (
+    <Ionicons name={name} size={size} color={focused? colors.accent : colors.textSecondary} />
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <>
+      <StatusBar style="light" />
+      <Tabs
+        screenOptions={{
+          headerShown: false, // each screen draws its own title via ScreenContainer
+          tabBarActiveTintColor: colors.accent,
+          tabBarInactiveTintColor: colors.textSecondary,
+          tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        }}
+      >
+        <Tabs.Screen name="index" options={{ title: 'Dashboard', tabBarIcon: tabIcon('battery-half') }} />
+        <Tabs.Screen name="planner" options={{ title: 'Plan', tabBarIcon: tabIcon('list') }} />
+        <Tabs.Screen name="forecast" options={{ title: 'Forecast', tabBarIcon: tabIcon('analytics') }} />
+        <Tabs.Screen name="history" options={{ title: 'History', tabBarIcon: tabIcon('time') }} />
+      </Tabs>
+    </>
+  );
+}
