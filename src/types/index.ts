@@ -132,3 +132,28 @@ export type Forecast = {
   completesAllTasks: boolean; // battery never hits 0% before the plan ends
   meetsReserve: boolean; // battery never drops below the reserve
 };
+
+// ---------- History & calibration (Phase 6) ----------
+
+// One saved run of the Forecast screen.
+export type SimulationRecord = {
+    id: string;
+    savedAt: number; // Unix time in milliseconds
+    mode: 'live' | 'demo';
+    startBatteryPercent: number;
+    activityIds: ActivityId[];
+    totalMinutes: number;
+    baselineFinalPercent: number;
+    optimizedFinalPercent: number;
+    baselineFeasible: boolean;
+    optimizedFeasible: boolean;
+    savingsPercent: number;
+    recommendationCount: number;
+  };
+  
+  // Learned scaling of the energy model (1 = default assumptions).
+  export type CalibrationState = {
+    factor: number;
+    sessions: number; // how many valid discharge windows have been used
+    lastObservationUsed: number | null; // timestamp of the newest reading already used
+  };

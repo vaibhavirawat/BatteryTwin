@@ -126,3 +126,15 @@ export const LIMITED_SYNC_BACKGROUND_MULTIPLIER = 0.75;
 
 // Charging during a plan (e.g. a car charger). Net change per minute = charge rate - drain.
 export const DEFAULT_CHARGE_RATE_PERCENT_PER_MINUTE = 1.0;
+
+// ---------- Phase 6: adaptive calibration ----------
+
+// The drain rate (%/h) the default model assumes for typical active use.
+// Observed drain is compared with this to nudge the calibration factor.
+export const CALIBRATION_RULES = {
+    referencePercentPerHour: DEFAULT_ACTIVE_USE_PERCENT_PER_HOUR,
+    learningRate: 0.2, // move only 20% of the way toward each new observation
+    maxStepPerUpdate: 0.1, // never change the factor by more than 0.1 at once
+    minFactor: 0.7, // overall bounds: the model can be at most 30% lower ...
+    maxFactor: 1.4, // ... or 40% higher than the defaults
+  } as const;

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Card from '../components/Card';
 import DataTag from '../components/DataTag';
@@ -10,7 +10,9 @@ import { ACTIVITY_PROFILES } from '../constants/energyProfiles';
 import { colors, fontSize, radius, spacing } from '../constants/theme';
 import { usePlan } from '../context/PlanContext';
 import { optimizePlan } from '../services/optimizationEngine';
-import type { Forecast } from '../types';
+import { buildSimulationRecord } from '../services/historyService';
+import { addHistoryRecord } from '../services/storageService';
+import type { Forecast, WorkloadPlan } from '../types';
 
 const percent = (value: number) => `${value.toFixed(1)}%`;
 const minutes = (value: number | null) => (value === null ? 'Never' : `${Math.round(value)} min`);
@@ -21,6 +23,14 @@ export default function ForecastScreen() {
   // Baseline AND optimized forecasts come from the same engine and the same assumptions.
   const result = useMemo(() => optimizePlan(plan), [plan]);
   const { baseline, optimized } = result;
+
+  // Phase 6: save this run to History. "Saved" resets automatically when the plan changes.
+  const [savedPlan, setSavedPlan] = useState<WorkloadPlan | null>(null);
+  const isSaved = savedPlan === plan;
+  const saveSimulation = async () => {
+    await addHistoryRecord(buildSimulationRecord(plan, mode, result));
+    setSavedPlan(plan);
+  };
 
   if (plan.tasks.length === 0) {
     return (
@@ -135,6 +145,9 @@ export default function ForecastScreen() {
           </View>
         ))}
       </Card>
+      <Pressable onPress={saveSimulation} disabled={isSaved} style={[styles.button, isSaved && styles.buttonDone]}>
+        <Text style={styles.buttonText}>{isSaved ? 'Saved to History ✓' : 'Save this simulation'}</Text>
+      </Pressable>
 
       <Text style={styles.footnote}>
         Baseline = the same workload without BatteryTwin's recommendations. It is not a measurement of iOS or Android
@@ -188,6 +201,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   buttonText: { color: colors.background, fontWeight: '700', fontSize: fontSize.body },
+  buttonDone: { opacity: 0.6 },
   verdict: { borderLeftWidth: 3, paddingLeft: spacing.md, paddingVertical: spacing.xs },
   verdictLabel: { fontSize: fontSize.subtitle, fontWeight: '700' },
   verdictDetail: { color: colors.textPrimary, fontSize: fontSize.body, marginTop: 2 },
